@@ -208,7 +208,7 @@ function rootplot(vrss::Vector{<:ValRootSystem}; size = (1200, 400), line_kwargs
     return f
 end
 
-function rootplot(vrs::ValRootSystem, rs::RootSystem; size = (1200, 600), kwargs...)
+function rootplot(rs::RootSystem, vrs::ValRootSystem; size = (1200, 600), kwargs...)
     f = Figure(; size)
     rootplot!(Axis(f[1, 1], aspect = DataAspect()), vrs)
     f[1, 2] = Legend(f, f.content[end])
@@ -217,14 +217,14 @@ function rootplot(vrs::ValRootSystem, rs::RootSystem; size = (1200, 600), kwargs
     return f
 end
 
-# # more validation things
-function plot_mistakes(rg::RootGraph, rss::Vector{<:RootSystem}, vrss::Vector{<:ValRootSystem}, rs_mapping, root_mappings)
+function rootplot(rg::RootGraph, rss::Vector{<:RootSystem}, vrss::Vector{<:ValRootSystem}, 
+        rs_mapping::Vector{<:Integer}, root_mappings::Vector{<:Vector{<:Integer}}; size = (1200, 1200)
+    )
     rss, vrss = (deepcopy(rss), deepcopy(vrss))
     for (i, (rs, vrs)) in enumerate(zip(rss, vrss[rs_mapping]))
         add_dummy_roots!(rs, vrs)
         laterals(vrs) .= laterals(vrs)[root_mappings[i]];
     end
-
     incorrect_segments_ids = [
         [
             full_setdiff(standard_segments(laterals(rs)[i]), standard_segments(laterals(vrs)[i]))
@@ -233,9 +233,13 @@ function plot_mistakes(rg::RootGraph, rss::Vector{<:RootSystem}, vrss::Vector{<:
         for (rs, vrs) in zip(rss, vrss[rs_mapping])
     ] |> x -> reduce(vcat, x)
 
-    f = graphplot(rg)
+
+    f = Figure(; size)
+    rootplot!(Axis(f[1, 1], aspect = DataAspect()), vrss)
+    rootplot!(Axis(f[2, 1], aspect = DataAspect()), rss)
     for re in filter(re -> re.og_segment_id ∈ incorrect_segments_ids, E₀(rg))
-        lines!(f[1, 1], rg, re, color = :red, linewidth = 10, alpha = 0.3)
+        lines!(f[2, 1], rg, re, color = :grey, linewidth = 10, alpha = 0.3)
     end
+
     return f
 end
