@@ -1,3 +1,10 @@
+function get_loss(rss::Vector{<:RootSystem}, vrss::Vector{<:ValRootSystem}, rs_mapping::Vector{<:Integer},
+        root_mappings::Vector{<:Vector{<:Integer}}, metric::Function
+    )
+    
+    return sum([get_loss(rss[i], vrss[rs_mapping[i]], root_mappings[i], metric) for i in eachindex(rss)])
+end
+
 function get_loss(rs::RootSystem, vrs::ValRootSystem, root_mapping::Vector{<:Integer}, metric::Function;
         verbose::Bool = false
     )
