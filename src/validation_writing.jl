@@ -77,24 +77,3 @@ function get_annotation_dict(rgs::Vector{<:RootGraph}, root_clusters::Vector{<:V
 
     return annotation_dict
 end
-
-# idk where to put this :(
-function get_root_clusters(rgs::Vector{RootGraph{T, U}}, pg::PreGraph{T, U}, num_roots::Vector{<:Integer};
-        optimizer, time_limit, kwargs...
-    ) where {T, U}
-
-    @assert length(rgs) == length(num_roots)
-    root_clusters = Vector{Vector{RootSystem{T, U}}}(undef, length(rgs))
-
-    for (i, rg) in enumerate(rgs)
-        model = solve_rsa(
-            rg; optimizer, time_limit, num_roots = num_roots[i], kwargs...
-        )
-
-        roots = get_rootsystems(rg, pg, model)
-        rss = greedy_switch(roots)
-        root_clusters[i] = rss
-    end
-
-    return root_clusters
-end

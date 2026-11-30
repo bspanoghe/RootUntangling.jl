@@ -96,3 +96,24 @@ function switch!(rs::Vector{<:Root}; r1::T, r2::T, f1::T, f2::T) where {T <: Int
 
     return nothing
 end
+
+# all-in-one method
+function get_root_clusters(rgs::Vector{RootGraph{T, U}}, pg::PreGraph{T, U}, num_roots::Vector{<:Integer};
+        optimizer, time_limit, kwargs...
+    ) where {T, U}
+
+    @assert length(rgs) == length(num_roots)
+    root_clusters = Vector{Vector{RootSystem{T, U}}}(undef, length(rgs))
+
+    for (i, rg) in enumerate(rgs)
+        model = solve_rsa(
+            rg; optimizer, time_limit, num_roots = num_roots[i], kwargs...
+        )
+
+        roots = get_rootsystems(rg, pg, model)
+        rss = greedy_switch(roots)
+        root_clusters[i] = rss
+    end
+
+    return root_clusters
+end
