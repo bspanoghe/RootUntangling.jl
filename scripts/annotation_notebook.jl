@@ -58,7 +58,7 @@ end
 
 # ╔═╡ 8d59a0ee-4f91-48b7-993c-20e799c957ce
 begin
-    min_vertices = 5
+    min_vertices = 10
     y_min = -500
     y_max = 5000
 end
@@ -264,7 +264,7 @@ end
 # ╔═╡ 2a4561ca-f05e-4fba-b14a-2d5ea5de9f96
 if @isdefined annotation_dict
     # instantiate figure with observables
-    f = Figure(; size = (1600, 900))
+    f = Figure(; size = (1400, 800))
     ax = Axis(f[1, 1]; aspect = DataAspect())
 
     edge_color_dict = [
