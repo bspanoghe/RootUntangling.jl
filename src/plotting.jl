@@ -223,6 +223,7 @@ function rootplot(rg::RootGraph, rss::Vector{<:RootSystem}, vrss::Vector{<:ValRo
     )
     # # calculate loss between prediction and data before mutating root systems for plot
     total_loss = get_loss(rss, vrss, rs_mapping, root_mappings, metric)
+    max_loss = sum([sum(length.(metric.(roots(vrs)))) for vrs in vrss])
 
     # # mutate root systems to follow optimal matching on plot
     rss, vrss = (deepcopy(rss), deepcopy(vrss))
@@ -270,13 +271,20 @@ function rootplot(rg::RootGraph, rss::Vector{<:RootSystem}, vrss::Vector{<:ValRo
     rootplot!(
         Axis(
             f[1, 1], aspect = DataAspect(),
-            title = "Total loss: $(total_loss)"
+            title = "Ground truth"
         ), 
         vrss
     )
-    rootplot!(Axis(f[2, 1], aspect = DataAspect()), rss)
+    rootplot!(
+        Axis(
+            f[2, 1], aspect = DataAspect(),
+            title = "Predicted" *
+                "\nTotal loss: $(total_loss) / $(max_loss) $(string(metric)) ($(round(100*total_loss/max_loss, digits = 2))%)"
+        ), 
+        rss
+    )
     for re in filter(re -> re.og_segment_id ∈ incorrect_segments_ids, E₀(rg))
-        lines!(f[2, 1], rg, re, color = :grey, linewidth = 10, alpha = 0.3)
+        lines!(f[2, 1], rg, re, color = :grey, linewidth = 10, alpha = 0.5)
     end
 
     return f
