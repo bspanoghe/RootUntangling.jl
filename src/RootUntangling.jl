@@ -3,11 +3,11 @@ module RootUntangling
 export RootGraph, get_rootgraph # data to graph
 export get_subgraphs # separate graphs
 export solve_rsa # solving
-export get_rootsystems, primary, laterals, examine, curve_length # get and examine roots
+export get_rootsystems, get_root_clusters, primary, laterals, examine, curve_length # get and examine roots
 export greedy_switch, tortuosity, weighted_tortuosity # postprocess roots
 export graphplot, rootplot, annotation_plot # plotting
-export get_valrootsystems, read_annotation_dict, read_error_dict, write_annotation # write output
-export get_validation_data, get_optimal_mappings, standard_segments, pixels, add_dummy_roots!, get_loss, plot_mistakes
+export get_valrootsystems, read_annotation_dict, read_error_dict, write_annotation # writing and reading data
+export get_optimal_mappings, standard_segments, pixels, add_dummy_roots!, get_loss, plot_mistakes # comparison with validation data
 
 # debugging exports
 export read_data, get_edge_info, get_vertex_info # data reading
@@ -16,7 +16,7 @@ export src, dst, vertices, rootedge, segment_id, width, pred_primary, is_augment
 export id, edges, x, y, pred_split, xs, ys, rootvertex # vertices
 export V₀, V₊, V, E₀, E₊, E, E₂, neighbors # graphs
 
-using JuMP, Statistics, GLMakie, GLMakie.Colors
+using JuMP, Statistics, Makie, Makie.Colors, Hungarian
 
 include("data_reading.jl"); # read in data to dictionaries
 include("data_cleaning.jl"); # clean dictionaries to expected format for vertex and edge info
