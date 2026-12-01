@@ -150,7 +150,7 @@ function rootplot!(ax::Makie.Axis, rs::RootSystem; kwargs...)
 
     for (i, r) in enumerate(laterals(rs))
         color = HSV(range(0, 360, length = length(rs))[i], 1, 0.75)
-        lines!(ax, r; color, linestyle = :dot, label = "$i", linewidth = 2, kwargs...)
+        lines!(ax, r; color, linestyle = :solid, label = "$i", linewidth = 2, kwargs...)
     end
 end
 
