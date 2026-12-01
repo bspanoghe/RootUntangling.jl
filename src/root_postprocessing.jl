@@ -20,7 +20,7 @@ function greedy_switch(rss::Vector{RootSystem{T, U}}; max_tries = 100, f_obj::Fu
     composite_laterals = reduce(vcat, [filter(r -> r isa CompositeRoot, laterals(rs)) for rs in rss])
     
     if isempty(composite_primaries) && isempty(composite_laterals)
-        @info "Root system has no overlaps"
+        @debug "Root system has no overlaps"
         return rss
     end
 
@@ -112,6 +112,12 @@ function get_root_clusters(rgs::Vector{RootGraph{T, U}}, pg::PreGraph{T, U}, num
 
         roots = get_rootsystems(rg, pg, model)
         rss = greedy_switch(roots)
+        while length(rss) > num_roots[i]
+            @warn "Model produced additional primary roots. Removing."
+            extra_idx = findfirst(rs -> isempty(duplicate_elements(segment_id, edges(rs.primary))), rss)
+            isnothing(extra_idx) && (extra_idx = findmin(length, rss)[2])
+            deleteat!(rss, extra_idx)
+        end
         root_clusters[i] = rss
     end
 
