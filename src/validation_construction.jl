@@ -50,7 +50,7 @@ function get_valrootsystems(filename_GT::String, pg::PreGraph, rg::RootGraph)
     ]
 
     # make validation rootsystems from clustered rootedges
-    return [get_valrootsystem(root_seg_dict, pg, rg) for root_seg_dict in root_seg_dicts]
+    return sort([get_valrootsystem(root_seg_dict, pg, rg) for root_seg_dict in root_seg_dicts], by = i -> mean(xs(i)))
 end
 
 function get_valrootsystem(root_seg_dict::Dict, pg::PreGraph{T, U}, rg::RootGraph{T, U}) where {T, U}
