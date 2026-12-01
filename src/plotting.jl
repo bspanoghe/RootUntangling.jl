@@ -218,24 +218,62 @@ function rootplot(rs::RootSystem, vrs::ValRootSystem; size = (1200, 600), kwargs
 end
 
 function rootplot(rg::RootGraph, rss::Vector{<:RootSystem}, vrss::Vector{<:ValRootSystem}, 
-        rs_mapping::Vector{<:Integer}, root_mappings::Vector{<:Vector{<:Integer}}; size = (1200, 1200)
+        rs_mapping::Vector{<:Integer}, root_mappings::Vector{<:Vector{<:Integer}};
+        size = (1200, 1200), metric = pixels
     )
+    # # calculate loss between prediction and data before mutating root systems for plot
+    total_loss = get_loss(rss, vrss, rs_mapping, root_mappings, metric)
+
+    # # mutate root systems to follow optimal matching on plot
     rss, vrss = (deepcopy(rss), deepcopy(vrss))
-    for (i, (rs, vrs)) in enumerate(zip(rss, vrss[rs_mapping]))
-        add_dummy_roots!(rs, vrs)
-        laterals(vrs) .= laterals(vrs)[root_mappings[i]];
+    # switch laterals of validation systems to be optimally mapped
+    for (i, j) in enumerate(rs_mapping)
+        if checkbounds(Bool, vrss, j)
+            rs, vrs, root_mapping = rss[i], vrss[j], root_mappings[i]
+            # add dummy roots in case root numbers differ between rs and vrs
+            add_dummy_roots!(rs, vrs)
+            # map roots from "no mapping" to the idx of a dummy root
+            dummy_idxs = filter(x -> !(x ∈ root_mapping), eachindex(laterals(vrs)))
+            dummified_root_mapping = [
+                !checkbounds(Bool, root_mapping, k) || root_mapping[k] == 0 ?
+                    popfirst!(dummy_idxs) : root_mapping[k]
+                for k in eachindex(laterals(vrs))
+            ]
+            # swap laterals
+            laterals(vrs) .= laterals(vrs)[dummified_root_mapping];
+        end
     end
+
+    # # search for segments that are mapped incorrectly (note laterals have been swapped so optimal mapping is i -> i)
     incorrect_segments_ids = [
-        [
-            full_setdiff(standard_segments(laterals(rs)[i]), standard_segments(laterals(vrs)[i]))
-            for i in eachindex(laterals(rs))
-        ] |> x -> reduce(vcat, x)
-        for (rs, vrs) in zip(rss, vrss[rs_mapping])
+        checkbounds(Bool, vrss, j) ? (
+            [
+                [
+                    checkbounds(Bool, laterals(vrss[j]), k) ?
+                        full_setdiff(standard_segments(laterals(rss[i])[k]), standard_segments(laterals(vrss[j])[k])) : # r maps to vr
+                        standard_segments(laterals(rss[i])[k]) # r maps to nothing
+                    for k in eachindex(laterals(rss[i]))
+                ];
+                [
+                    standard_segments(laterals(vrss[j])[k]) # vr is not mapped to
+                    for k in filter(k -> k > length(laterals(rss[i])), eachindex(laterals(vrss[j])))
+                ]
+            ] |> x -> reduce(vcat, x)
+        ) : (
+            standard_segments.(roots(rss[i])) |> x -> reduce(vcat, x)
+        )
+        for (i, j) in enumerate(rs_mapping)
     ] |> x -> reduce(vcat, x)
 
-
+    # # plot that thang
     f = Figure(; size)
-    rootplot!(Axis(f[1, 1], aspect = DataAspect()), vrss)
+    rootplot!(
+        Axis(
+            f[1, 1], aspect = DataAspect(),
+            title = "Total loss: $(total_loss)"
+        ), 
+        vrss
+    )
     rootplot!(Axis(f[2, 1], aspect = DataAspect()), rss)
     for re in filter(re -> re.og_segment_id ∈ incorrect_segments_ids, E₀(rg))
         lines!(f[2, 1], rg, re, color = :grey, linewidth = 10, alpha = 0.3)
