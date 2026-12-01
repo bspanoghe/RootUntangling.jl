@@ -4,7 +4,7 @@ using Pkg; Pkg.activate("./scripts")
 using RootUntangling
 using JuMP, HiGHS, Gurobi
 using CairoMakie
-using Dates, Statistics
+using Statistics
 import .Makie: HSV
 ENV["JULIA_DEBUG"] = RootUntangling
 
@@ -12,15 +12,14 @@ ENV["JULIA_DEBUG"] = RootUntangling
 playground_dir = "playground"
 difficulty = "intermediate"
 validation_dir = "validation/$(difficulty)"
+calibration_dir = "calibration"
 
-directory = validation_dir
-roi_nr = 5
+directory = calibration_dir
+roi_nr = 1
 
 # read data
 
 begin
-    today = now() |> monthday .|> string .|> (x -> length(x) == 1 ? "0" * x : x) |> x -> x[1] * "-" * x[2]
-
     cluster_threshold = 3
     loop_threshold = 5
     reverse_y = true
@@ -35,7 +34,7 @@ begin
 end
 
 begin
-    min_vertices = 20
+    min_vertices = 10
     y_min = -1000
     y_max = 4800
 
@@ -56,7 +55,7 @@ begin
     f_multi
 end
 
-subidx = 4
+subidx = 1
 rg = rgs[subidx]
 graphplot(rg, augmented_alpha = 0.01)
 
@@ -83,17 +82,8 @@ r2 = rootplot(rss, size = (600, 600), title = "Weighted tortuosity: $(weighted_t
 
 # validation
 
-# categories = ["baby", "easy", "intermediate", "tough"]
-# n_rois = [3, 6, 6, 4]
-# for (i, category) in enumerate(categories), roi in 1:n_rois[i]
-#     file = "data/validation/$(category)/ROI_$(roi)/GT.txt"
-#     fix_groundtruth(file)
-# end
-
 filename_GT = "data/validation/$(difficulty)/ROI_$(roi_nr)/GT.txt"
-vrss, segmentation_errors = get_validation_data(filename_GT, filename_segments, filename_vertices;
-    cluster_threshold, loop_threshold, reverse_y, angle_correction
-);
+vrss = get_valrootsystems(filename_GT, pg, rg_full);
 rootplot(vrss)
 
 metric = pixels
@@ -133,7 +123,7 @@ for (i, rs) in enumerate(rss)
     final_loss = get_loss(rs_copy, vrs_copy, root_mappings[i], metric, verbose = true)
     laterals(vrs_copy) .= laterals(vrs_copy)[root_mappings[i]];
 
-    f = rootplot(vrs_copy, rs_copy)
+    f = rootplot(rs_copy, vrs_copy)
     Axis(f[1, 1]).title = "GT"
     Axis(f[1, 3]).title = "Predicted"
     Label(f[0, :], "loss = $(final_loss) $(string(metric))")
@@ -143,14 +133,4 @@ end
 
 figures[1]
 
-plot_mistakes(rg, rss, vrss, rs_mapping, root_mappings)
-
-
-# ap = annotation_plot(rg_full, size = (2000, 4000));
-# save(homedir() * "/Downloads/thefuckingmimeryyysoto.svg", ap)
-# ap = annotation_plot(rg, size = (2000, 4000));
-# save(homedir() * "/Downloads/thefuckingmimeryyy.svg", ap)
-# f_g = graphplot(rg, model, augmented_alpha = 0.3, size = (1200, 1500), vertex_kwargs = Dict(:markersize => 2))
-# save(homedir() * "/Downloads/woagh.svg", f_g)
-# r1 = rootplot(rss, size = (1200, 1500), title = "Weighted tortuosity: $(weighted_tortuosity(rss))")
-# save(homedir() * "/Downloads/aghwuuu.svg", r1)
+rootplot(rg, rss, vrss, rs_mapping, root_mappings)
