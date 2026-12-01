@@ -83,6 +83,8 @@ laterals(rs::RootSystem) = rs.laterals
 roots(rs::RootSystem) = [primary(rs); laterals(rs)]
 Base.length(rs::RootSystem) = length(roots(rs))
 
+xs(rs::RootSystem) = reduce(vcat, xs.(roots(rs)))
+ys(rs::RootSystem) = reduce(vcat, ys.(roots(rs)))
 tortuosity(rs::RootSystem) = tortuosity(primary(rs)) + tortuosity(laterals(rs))
 tortuosity(rss::Vector{<:RootSystem}) = sum(tortuosity.(rss))
 weighted_tortuosity(rs::RootSystem) = weighted_tortuosity(primary(rs)) + weighted_tortuosity(laterals(rs))
