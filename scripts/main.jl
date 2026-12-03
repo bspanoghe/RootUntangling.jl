@@ -82,7 +82,7 @@ r2 = rootplot(rss, size = (600, 600), title = "Weighted tortuosity: $(weighted_t
 
 # validation
 
-filename_GT = "data/validation/$(difficulty)/ROI_$(roi_nr)/GT.txt"
+filename_GT = "data/$(directory)/ROI_$(roi_nr)/GT_new.txt"
 vrss = get_valrootsystems(filename_GT, pg, rg_full);
 rootplot(vrss)
 
