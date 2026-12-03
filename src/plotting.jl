@@ -140,70 +140,37 @@ end
 
 # # Root plotting
 # ## Type recipe for single roots
-Makie.convert_arguments(::Type{<:Lines}, r::Root) = (xs(r), ys(r))
-Makie.convert_arguments(::Type{<:Scatter}, vr::ValRoot; σ = 0.5) = (xs(vr) .+ σ*randn(length(xs(vr))), ys(vr) .+ σ*randn(length(xs(vr))))
+Makie.convert_arguments(::Type{<:Scatter}, ar::AbstractRoot; σ = 0.5) = (xs(ar) .+ σ*randn(length(xs(ar))), ys(ar) .+ σ*randn(length(xs(ar))))
 
 # ## Root systems
-function rootplot!(ax::Makie.Axis, rs::RootSystem; kwargs...)
-    r = primary(rs)
-    lines!(ax, r; color = HSV(0, 1, 0), linestyle = :solid, label = "0", linewidth = 2, kwargs...)
+function rootplot!(ax::Makie.Axis, ars::AbstractRootSystem; label_prefix = "", markersize = 4, alpha = 0.75, kwargs...)
+    r = primary(ars)
+    scatter!(ax, r; color = HSV(0, 1, 0), label = label_prefix * "0", markersize, alpha,  markerspace = :data, kwargs...)
 
-    for (i, r) in enumerate(laterals(rs))
-        color = HSV(range(0, 360, length = length(rs))[i], 1, 0.75)
-        lines!(ax, r; color, linestyle = :solid, label = "$i", linewidth = 2, kwargs...)
-    end
-end
-
-function rootplot(rs::RootSystem; size = (600, 400), line_kwargs::Dict = Dict(), kwargs...)
-    f = Figure(; size)
-    ax = Axis(f[1, 1]; aspect = DataAspect(), kwargs...)
-    rootplot!(ax, rs; line_kwargs...)
-
-    return f
-end
-
-function rootplot!(ax::Makie.Axis, rss::Vector{<:RootSystem}; line_kwargs::Dict = Dict(), kwargs...)
-    for rs in rss
-        rootplot!(ax, rs; line_kwargs...)
-    end
-end
-
-function rootplot(rss::Vector{<:RootSystem}; size = (600, 400), line_kwargs::Dict = Dict(), kwargs...)
-    f = Figure(; size)
-    ax = Axis(f[1, 1]; aspect = DataAspect(), kwargs...)
-    rootplot!(ax, rss; line_kwargs...)
-
-    return f
-end
-
-function rootplot!(ax::Makie.Axis, vrs::ValRootSystem; label_prefix = "", markersize = 10, alpha = 0.75, kwargs...)
-    r = primary(vrs)
-    scatter!(ax, r; color = HSV(0, 1, 0), label = label_prefix * "0", markerspace = :data, markersize, alpha, kwargs...)
-
-    for (i, r) in enumerate(laterals(vrs))
-        color = HSV(range(0, 360, length = length(vrs))[i], 1, 0.75)
+    for (i, r) in enumerate(laterals(ars))
+        color = HSV(range(0, 360, length = length(ars))[i], 1, 0.75)
         scatter!(ax, r; color, label = label_prefix * "$i", markersize, alpha, markerspace = :data, kwargs...)
     end
 end
 
-function rootplot!(ax::Makie.Axis, vrss::Vector{<:ValRootSystem}; kwargs...)
-    for (i, vrs) in enumerate(vrss)
-        rootplot!(ax, vrs; label_prefix = "$i", kwargs...)
-    end
-end
-
-function rootplot(vrs::ValRootSystem; size = (600, 400), line_kwargs::Dict = Dict(), kwargs...)
+function rootplot(ars::AbstractRootSystem; size = (600, 400), line_kwargs::Dict = Dict(), kwargs...)
     f = Figure(; size)
     ax = Axis(f[1, 1]; aspect = DataAspect(), kwargs...)
-    rootplot!(ax, vrs; line_kwargs...)
+    rootplot!(ax, ars; line_kwargs...)
 
     return f
 end
 
-function rootplot(vrss::Vector{<:ValRootSystem}; size = (1200, 400), line_kwargs::Dict = Dict(), kwargs...)
+function rootplot!(ax::Makie.Axis, arss::Vector{<:AbstractRootSystem}; line_kwargs::Dict = Dict(), kwargs...)
+    for (i, ars) in enumerate(arss)
+        rootplot!(ax, ars; label_prefix = "$i", line_kwargs...)
+    end
+end
+
+function rootplot(arss::Vector{<:AbstractRootSystem}; size = (600, 400), line_kwargs::Dict = Dict(), kwargs...)
     f = Figure(; size)
     ax = Axis(f[1, 1]; aspect = DataAspect(), kwargs...)
-    rootplot!(ax, vrss; line_kwargs...)
+    rootplot!(ax, arss; line_kwargs...)
 
     return f
 end

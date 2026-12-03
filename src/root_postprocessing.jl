@@ -40,7 +40,7 @@ function greedy_switch(rss::Vector{RootSystem{T, U}}; max_tries = 100, f_obj::Fu
     return separate_root_systems([simple_primaries; composite_primaries_switched], [simple_laterals; composite_laterals_switched])
 end
 
-function greedy_switch(roots::Vector{<:Root}; max_tries::Integer, f_obj::Function)
+function greedy_switch(roots::Vector{<:AbstractRoot}; max_tries::Integer, f_obj::Function)
     roots_copy = deepcopy(roots)
     current_f = f_obj(roots)
     improving = true
@@ -67,7 +67,7 @@ function greedy_switch(roots::Vector{<:Root}; max_tries::Integer, f_obj::Functio
 end
 
 # find what roots overlap and at which fragments
-function find_overlaps(roots::Vector{<:Root})
+function find_overlaps(roots::Vector{<:AbstractRoot})
     overlaps = [
         (r1 = r1, r2 = r2, f1 = f1, f2 = f2)
         for r1 in eachindex(roots) for r2 in eachindex(roots)[(r1+1):end]
@@ -82,7 +82,7 @@ end
 are_overlapping(rf1::RootFragment, rf2::RootFragment) = (edges(rf1)[1] == edges(rf2)[1]) ||
     (edges(rf1)[end] == edges(rf2)[end])
 
-function evaluate_objective(roots::Vector{<:Root}, f_obj::Function, overlap::NamedTuple)
+function evaluate_objective(roots::Vector{<:AbstractRoot}, f_obj::Function, overlap::NamedTuple)
     roots_copy = deepcopy(roots)
     switch!(roots_copy; overlap...)
 
@@ -90,9 +90,9 @@ function evaluate_objective(roots::Vector{<:Root}, f_obj::Function, overlap::Nam
 end
 
 # perform a crossing over between two roots at specified root fragments
-function switch!(rs::Vector{<:Root}; r1::T, r2::T, f1::T, f2::T) where {T <: Integer}
-    tail1 = splice!(rs[r1].fragments, f1:length(rs[r1].fragments), fragments(rs[r2])[f2:end])
-    splice!(rs[r2].fragments, f2:length(rs[r2].fragments), tail1)
+function switch!(ars::Vector{<:AbstractRoot}; r1::T, r2::T, f1::T, f2::T) where {T <: Integer}
+    tail1 = splice!(ars[r1].fragments, f1:length(ars[r1].fragments), fragments(ars[r2])[f2:end])
+    splice!(ars[r2].fragments, f2:length(ars[r2].fragments), tail1)
 
     return nothing
 end

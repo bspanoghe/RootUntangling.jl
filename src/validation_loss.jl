@@ -15,8 +15,8 @@ function get_optimal_mappings(rss::Vector{<:RootSystem}, vrss::Vector{<:ValRootS
     return [get_optimal_mapping(rss[i], vrss[j], metric) for (i, j) in enumerate(rs_mapping)]
 end
 get_optimal_mapping(rs::RootSystem, vrs::ValRootSystem, metric::Function) = isempty(laterals(rs)) ? Int64[] : get_optimal_mapping(laterals(rs), laterals(vrs), metric)
-get_optimal_mapping(rs::Vector{<:Root}, vrs::Vector{<:ValRoot}, metric::Function) = get_optimal_mapping(
-    [get_loss(r, vr, metric) for r in rs, vr in vrs]
+get_optimal_mapping(rrs::Vector{<:RecRoot}, vrs::Vector{<:ValRoot}, metric::Function) = get_optimal_mapping(
+    [get_loss(rr, vr, metric) for rr in rrs, vr in vrs]
 )
 get_optimal_mapping(loss_mat::Matrix{<:Number}) = hungarian(loss_mat)[1]
 
@@ -57,8 +57,8 @@ end
 get_loss(rootsys::Union{RootSystem, ValRootSystem}, metric::Function) = (
     get_loss(primary(rootsys), metric) + sum([get_loss(lateral, metric) for lateral in laterals(rootsys)])
 )
-get_loss(r::Root, rv::ValRoot, metric::Function) = length(full_setdiff(metric(r), metric(rv)))
-get_loss(root::Union{Root, ValRoot}, metric::Function) = length(metric(root))
+get_loss(ar1::AbstractRoot, ar2::AbstractRoot, metric::Function) = length(full_setdiff(metric(ar1), metric(ar2)))
+get_loss(ar::AbstractRoot, metric::Function) = length(metric(ar))
 
 full_setdiff(x1::AbstractArray, x2::AbstractArray) = [setdiff(x1, x2); setdiff(x2, x1)]
 
@@ -70,14 +70,14 @@ get_empty_root(::Vector{<:ValRoot{T, U}}) where {T, U} = (
 )
 
 add_dummy_roots!(rs::RootSystem, vrs::ValRootSystem) = add_dummy_roots!(laterals(rs), laterals(vrs))
-function add_dummy_roots!(rs::Vector{<:Root}, vrs::Vector{<:ValRoot})
-    n_diff = length(rs) - length(vrs)
-    n_diff < 0 && add_dummy_roots!(rs, abs(n_diff))
-    n_diff > 0 && add_dummy_roots!(vrs, n_diff)
+function add_dummy_roots!(ars1::Vector{<:AbstractRoot}, ars2::Vector{<:AbstractRoot})
+    n_diff = length(ars1) - length(ars2)
+    n_diff < 0 && add_dummy_roots!(ars1, abs(n_diff))
+    n_diff > 0 && add_dummy_roots!(ars2, n_diff)
 
     return nothing
 end
-add_dummy_roots!(roots, n_diff::Integer) = append!(roots, fill(get_empty_root(roots), n_diff))
+add_dummy_roots!(roots::Vector{<:AbstractRoot}, n_diff::Integer) = append!(roots, fill(get_empty_root(roots), n_diff))
 
 get_empty_rootsystem(::Vector{RootSystem{T, U}}) where {T, U} = (
     RootSystem(
@@ -86,8 +86,5 @@ get_empty_rootsystem(::Vector{RootSystem{T, U}}) where {T, U} = (
     )
 )
 
-standard_segments(r::Root) = filter(!is_augmented, og_segment_id.(edges(r)))
-standard_segments(vr::ValRoot) = og_segment_id.(edges(vr))
-
-pixels(r::Root) = [(x, y) for (x, y) in zip(xs(r), ys(r))]
-pixels(vr::ValRoot) = [(x, y) for (x, y) in zip(xs(vr), ys(vr))]
+standard_segments(ar::AbstractRoot) = filter(!is_augmented, og_segment_id.(edges(ar)))
+pixels(ar::AbstractRoot) = [(x, y) for (x, y) in zip(xs(ar), ys(ar))]

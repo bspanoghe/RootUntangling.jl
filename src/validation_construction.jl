@@ -1,29 +1,3 @@
-struct ValRoot{T, U}
-    is_primary::Bool
-    edges::Vector{RootEdge{T, U}}
-    xs::Vector{U}
-    ys::Vector{U}
-end
-is_primary(vr::ValRoot) = vr.is_primary
-edges(vr::ValRoot) = vr.edges
-xs(vr::ValRoot) = vr.xs
-ys(vr::ValRoot) = vr.ys
-
-Base.length(vr::ValRoot) = length(edges(vr))
-
-curve_length(vr::ValRoot) = curve_length(xs(vr), ys(vr))
-
-struct ValRootSystem{T, U}
-    primary::ValRoot{T, U}
-    laterals::Vector{ValRoot{T, U}}
-end
-primary(vrs::ValRootSystem) = vrs.primary
-laterals(vrs::ValRootSystem) = vrs.laterals
-roots(vrs::ValRootSystem) = [primary(vrs); laterals(vrs)]
-Base.length(vrs::ValRootSystem) = length(roots(vrs))
-xs(vrs::ValRootSystem) = reduce(vcat, xs.(roots(vrs)))
-ys(vrs::ValRootSystem) = reduce(vcat, ys.(roots(vrs)))
-
 function get_valrootsystems(filename_GT::String, pg::PreGraph, rg::RootGraph)
     # read ground truth `segment_id` => `[(rootsys_idx, rootnum_idx), (...), ...]`
     annotation_dict = read_annotation_dict(filename_GT)
