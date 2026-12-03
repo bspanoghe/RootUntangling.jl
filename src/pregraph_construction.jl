@@ -188,7 +188,7 @@ function differentiate_single_vertex_segments!(
     seg_new = [
         Segment{T, U}(
             maximum(id.(segments)) + i,
-            id(singles[i]),
+            og_id(singles[i]),
             [vertices(singles[i])[1], id(mvs_new[i])],
             xs(singles[i])[1:(end ÷ 2)], ys(singles[i])[1:(end ÷ 2)],
             [f(singles[i]) for f in [width, pred_primary]]...,
@@ -231,8 +231,9 @@ function differentiate_duplicates!(
     duplicates = duplicate_elements(s -> sort(vertices(s)), segments)
     
     # delete segments below pixel length threshold
-    tiny_duplicate_idxs = findall(s -> length(xs(s)) < loop_threshold, duplicates)
+    tiny_duplicate_idxs = findall(s -> s in duplicates && length(xs(s)) < loop_threshold, segments)
     deleteat!(segments, tiny_duplicate_idxs)
+    duplicates = duplicate_elements(s -> sort(vertices(s)), segments)
     
     # stop if no (more) duplicates
     isempty(duplicates) && return nothing
@@ -275,7 +276,7 @@ function differentiate_duplicates!(
     seg_new = [
         Segment{T, U}(
             maximum(id.(segments)) + i,
-            id(duplicates[i]),
+            og_id(duplicates[i]),
             [vertices(duplicates[i])[1], id(mvs_new[i])],
             xs(duplicates[i])[1:(end ÷ 2)], ys(duplicates[i])[1:(end ÷ 2)],
             [f(duplicates[i]) for f in [width, pred_primary]]...,

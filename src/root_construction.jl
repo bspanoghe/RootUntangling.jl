@@ -122,7 +122,7 @@ function get_roots(rfs::Vector{RootFragment{T, U}}) where {T, U}
     roots = Union{SimpleRoot{T, U}, CompositeRoot{T, U}}[]
     # roots consisting of a single root fragment
     complete_fragments = filter(is_fullgrown, rfs)
-    append!(roots, Root[SimpleRoot(is_primary(rf), rf) for rf in complete_fragments])
+    append!(roots, RecRoot[SimpleRoot(is_primary(rf), rf) for rf in complete_fragments])
 
     # roots consisting of multiple root fragments
     incomplete_fragments = filter(!is_fullgrown, rfs)
@@ -161,8 +161,8 @@ function get_roots(rfs::Vector{RootFragment{T, U}}) where {T, U}
 end
 
 # divide roots into separate root systems
-function separate_root_systems(primary_roots::Vector{<:Root}, lateral_roots::Vector{<:Root})
-    lateral_match_dict = Dict{Root, Int64}()
+function separate_root_systems(primary_roots::Vector{<:RecRoot}, lateral_roots::Vector{<:RecRoot})
+    lateral_match_dict = Dict{RecRoot, Int64}()
 
     for lateral_root in lateral_roots
         start_edge = edges(lateral_root)[1]
