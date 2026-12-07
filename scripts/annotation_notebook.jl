@@ -227,7 +227,7 @@ if from_scratch
 	if go > 0
 		cluster_root_counts = [cluster_root_counts_input...]
 		root_clusters = RootUntangling.get_root_clusters(
-			rgs, pg, cluster_root_counts; optimizer = HiGHS.Optimizer, time_limit = 60
+			rgs, pg, cluster_root_counts; optimizer_with_attributes(HiGHS.Optimizer, "output_flag" => false), time_limit = 60
 		)
 		annotation_dict = RootUntangling.get_annotation_dict(rgs, root_clusters)
 		error_dict = Dict()
@@ -236,7 +236,7 @@ else
 	if isfile(filename_GT)
 		RootUntangling.fix_groundtruth(filename_GT)
 		annotation_dict = read_annotation_dict(filename_GT)
-		error_dict = read_error_dict(filename_GT)
+		error_dict = get_segmentation_errors(filename_GT)
 	end
 end
 

@@ -6,7 +6,7 @@ export solve_rsa # solving
 export get_rootsystems, get_root_clusters, primary, laterals, examine, curve_length # get and examine roots
 export greedy_switch, tortuosity, weighted_tortuosity # postprocess roots
 export graphplot, rootplot, annotation_plot # plotting
-export get_valrootsystems, read_annotation_dict, read_error_dict, write_annotation # writing and reading data
+export get_valrootsystems, read_annotation_dict, get_segmentation_errors, write_annotation # writing and reading data
 export get_optimal_mappings, standard_segments, pixels, add_dummy_roots!, get_loss, plot_mistakes # comparison with validation data
 
 # debugging exports
