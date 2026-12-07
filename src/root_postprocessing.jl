@@ -98,8 +98,8 @@ function switch!(ars::Vector{<:AbstractRoot}; r1::T, r2::T, f1::T, f2::T) where 
 end
 
 # all-in-one method
-function get_root_clusters(rgs::Vector{RootGraph{T, U}}, pg::PreGraph{T, U}, num_roots::Vector{<:Integer};
-        optimizer, time_limit, kwargs...
+function get_root_clusters(rgs::Vector{RootGraph{T, U}}, pg::PreGraph{T, U}, num_roots::Vector;
+        optimizer, time_limit = missing, kwargs...
     ) where {T, U}
 
     @assert length(rgs) == length(num_roots)
@@ -112,7 +112,7 @@ function get_root_clusters(rgs::Vector{RootGraph{T, U}}, pg::PreGraph{T, U}, num
 
         roots = get_rootsystems(rg, pg, model)
         rss = greedy_switch(roots)
-        while length(rss) > num_roots[i]
+        while !ismissing(num_roots[i]) && length(rss) > num_roots[i]
             @warn "Model produced additional primary roots. Removing."
             extra_idx = findfirst(rs -> isempty(duplicate_elements(segment_id, edges(rs.primary))), rss)
             isnothing(extra_idx) && (extra_idx = findmin(length, rss)[2])

@@ -1,7 +1,7 @@
 """
     solve_rsa(
         rg::RootGraph; optimizer, time_limit = missing, hotstart_time = 0,
-        num_roots::Integer = 1, ρₐ = 0.01, ρₕ = 0.95, ρₘ_max = 0.75, ρₙₙ_max = 0.9, ρᵧ_max = 0.5, α_down = -pi/2, ϵ = 1e-5
+        num_roots = 1, ρₐ = 0.01, ρₕ = 0.95, ρₘ_max = 0.75, ρₙₙ_max = 0.9, ρᵧ_max = 0.5, α_down = -pi/2, ϵ = 1e-5
     )
 
 Solve which root system architecture is represented by the graph `rg`.
@@ -23,7 +23,7 @@ The problem is formulated as a Integer Quadratic Program (IQP) written to allow 
 """
 function solve_rsa(
         rg::RootGraph; optimizer, time_limit = missing, max_overlapping = 3,
-        num_roots::Integer = 1, ρₐ = 0.01, ρₛ = 0.1, ρₕ = 0.99, ρₒ = 0.2, ρₙₙ_max = 0.9, 
+        num_roots = 1, ρₐ = 0.01, ρₛ = 0.1, ρₕ = 0.99, ρₒ = 0.2, ρₙₙ_max = 0.9, 
         ρₘ_max = 0.6, ρₘ_min = 0.1, ρᵧ_max = 0.5, ρᵧ_min = 0.1, α_down = -pi / 2, ϵ = 1e-3
     )
 
