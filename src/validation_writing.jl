@@ -11,11 +11,11 @@ function read_annotation_dict(filename::String)
     ] |> Dict
 end
 
-function read_error_dict(filename::String)
+function get_segmentation_errors(filename::String)
     data_dict = get_annotation_data(filename)
     return [
         key => data_dict[key][:real_length] |> 
-            x -> ismissing(x) ? x : parse(Int64, x)
+            x -> ismissing(x) ? 0 : parse(Int64, x)
         for key in keys(data_dict)
     ] |> Dict
 end
