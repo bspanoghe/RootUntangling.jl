@@ -11,7 +11,7 @@ function read_annotation_dict(filename::String)
     ] |> Dict
 end
 
-function read_error_dict(filename::String)
+function get_segmentation_errors(filename::String)
     data_dict = get_annotation_data(filename)
     return [
         key => data_dict[key][:real_length] |> 
