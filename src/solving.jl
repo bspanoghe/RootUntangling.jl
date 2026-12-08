@@ -1,7 +1,7 @@
 """
     solve_rsa(
         rg::RootGraph; optimizer, time_limit = missing, hotstart_time = 0,
-        num_roots = 1, ρₐ = 0.01, ρₕ = 0.95, ρₘ_max = 0.75, ρₙₙ_max = 0.9, ρᵧ_max = 0.5, α_down = -pi/2, ϵ = 1e-5
+        num_roots::Integer = 1, ρₐ = 0.01, ρₕ = 0.95, ρₘ_max = 0.75, ρₙₙ_max = 0.9, ρᵧ_max = 0.5, α_down = -pi/2
     )
 
 Solve which root system architecture is represented by the graph `rg`.
@@ -14,18 +14,31 @@ The problem is formulated as a Integer Quadratic Program (IQP) written to allow 
 - `num_roots`: The amount of root systems present in the graph.
 # Solver parameters
 - `ρₐ`: The probability of a root appearing without division from the main root.
+- `ρₛ`: The probability of a root appearing through division from the main root.
 - `ρₕ`: The probability that an edge truly contains at least one root.
-- `ρₘ_max`: The weight given to angle differences, defined as the maximum probability that two succesive edges are the same root if there is no change in angle betweem them.
-- `ρₙₙ_max`: The weight given to neural network classfications, defined as the maximum probability that a root is a primary root if classified as such by the neural network.
-- `ρᵧ_max`: The weight given to gravitropy, defined as the maximum probability that a downward edge is a root.
+- `ρₘ_max`: The maximum probability for angle differences, defined as the probability that two successive edges are the same root if they form a straight angle.
+- `ρₘ_min`: The minimum probability for angle differences, defined as the probability that two successive edges are the same root if they form a a full angle.
+- `ρₙₙ_max`: The maximum probability for neural network classfications, defined as the probability that a root is a primary root if the neural network predicts it to have 100% chance.
+- `ρₙₙ_min`: The minimum probability for neural network classfications, defined as the probability that a root is a primary root if the neural network predicts it to have 0% chance.
+- `ρᵧ_max`: The maximum probability for gravitropy, defined as the probability that a downward edge is a root.
+- `ρᵧ_min`: The minimum probability for gravitropy, defined as the probability that an upward edge is a root.
 - `α_down`: The angle pointing down.
 - `ϵ`: The strength of the bound preventing probabilities from reaching 0 or 1 for numerical stability.
 """
 function solve_rsa(
-        rg::RootGraph; optimizer, time_limit = missing, max_overlapping = 3,
-        num_roots = 1, ρₐ = 0.01, ρₛ = 0.1, ρₕ = 0.99, ρₒ = 0.2, ρₙₙ_max = 0.9, 
-        ρₘ_max = 0.6, ρₘ_min = 0.1, ρᵧ_max = 0.5, ρᵧ_min = 0.1, α_down = -pi / 2, ϵ = 1e-3
+        rg::RootGraph; optimizer, time_limit = missing, max_overlapping = 3, num_roots = 1, 
+        ρₐ = 0.01, ρₛ = 0.2, ρₕ = 0.97, ρₒ = 0.2, ρₙₙ_max = 0.9, ρₙₙ_min = 0.4,
+        ρₘ_max = 0.7, ρₘ_min = 0, ρᵧ_max = 0.5, ρᵧ_min = 0.1, α_down = -pi / 2, ϵ = 1e-3
     )
+
+    # prevent 0 or 1 probabilities
+    @assert 0 < ϵ < 0.5 "Bounding strength must be between 0 and 0.5"
+    ρs = [ρₐ, ρₛ, ρₕ, ρₒ, ρₙₙ_max, ρₙₙ_min, ρₘ_max, ρₘ_min, ρᵧ_max, ρᵧ_min]
+    for i in eachindex(ρs)
+        iszero(ρs[i]) && (ρs[i] += ϵ)
+        isone(ρs[i]) && (ρs[i] -= ϵ)
+    end
+    ρₐ, ρₛ, ρₕ, ρₒ, ρₙₙ_max, ρₙₙ_min, ρₘ_max, ρₘ_min, ρᵧ_max, ρᵧ_min = ρs
 
     # check for NN prediction data #! remove for final version
     NN_pred = pred_primary(E₀(rg)[1]) |> !ismissing
@@ -46,6 +59,7 @@ function solve_rsa(
 
     @variable(model, ea[1:n_e], Bin) # does edge contain roots
     @variable(model, epa[1:n_e], Bin) # does edge contain primary roots
+
     @variable(model, ep₊[1:n_e], Int, lower_bound = 0, upper_bound = max_overlapping) # number of roots in edge following positive direction
     @variable(model, ep₋[1:n_e], Int, lower_bound = 0, upper_bound = max_overlapping) # number of primary roots in edge
     @variable(model, el₊[1:n_e], Int, lower_bound = 0, upper_bound = max_overlapping) # number of roots in edge following positive direction
@@ -92,27 +106,18 @@ function solve_rsa(
             ((ep₊2f[e] + ep₋2f[e] + el₊2f[e] + el₋2f[e]) - ea2f[e]) * log(ρₒ / (1 - ρₒ))
             for e in E₀(rg)
         ) +
-        # primary gravitropy (needs to be split up into two sums to remain a linear objective)
+        # gravitropy (needs to be split up into two sums to remain a linear objective)
         sum(
-            ep₊2f[e] * log(ρᵧ(rg, e, α_down, true; ρᵧ_min, ρᵧ_max, ϵ) / (1 - ρᵧ(rg, e, α_down, true; ρᵧ_min, ρᵧ_max, ϵ)))
+            (ep₊2f[e] + el₊2f[e]) * log(ρᵧ(rg, e, α_down, true; ρᵧ_min, ρᵧ_max) / (1 - ρᵧ(rg, e, α_down, true; ρᵧ_min, ρᵧ_max)))
             for e in E₀(rg)
         ) +
         sum(
-            ep₋2f[e] * log(ρᵧ(rg, e, α_down, false; ρᵧ_min, ρᵧ_max, ϵ) / (1 - ρᵧ(rg, e, α_down, false; ρᵧ_min, ρᵧ_max, ϵ)))
-            for e in E₀(rg)
-        ) + 
-        # lateral gravitropy (needs to be split up into two sums to remain a linear objective)
-        sum(
-            el₊2f[e] * log(ρᵧ(rg, e, α_down, true; ρᵧ_min, ρᵧ_max, ϵ) / (1 - ρᵧ(rg, e, α_down, true; ρᵧ_min, ρᵧ_max, ϵ)))
+            (ep₋2f[e] + el₋2f[e]) * log(ρᵧ(rg, e, α_down, false; ρᵧ_min, ρᵧ_max) / (1 - ρᵧ(rg, e, α_down, false; ρᵧ_min, ρᵧ_max)))
             for e in E₀(rg)
         ) +
-        sum(
-            el₋2f[e] * log(ρᵧ(rg, e, α_down, false; ρᵧ_min, ρᵧ_max, ϵ) / (1 - ρᵧ(rg, e, α_down, false; ρᵧ_min, ρᵧ_max, ϵ)))
-            for e in E₀(rg)
-        ) + 
         # angle differences
         sum(
-            (cp₊2f[c] + cp₋2f[c] + cl₊2f[c] + cl₋2f[c]) * log(ρₘ(v, c; ρₘ_min, ρₘ_max, ϵ) / (1 - ρₘ(v, c; ρₘ_min, ρₘ_max, ϵ)))
+            (cp₊2f[c] + cp₋2f[c] + cl₊2f[c] + cl₋2f[c]) * log(ρₘ(v, c; ρₘ_min, ρₘ_max) / (1 - ρₘ(v, c; ρₘ_min, ρₘ_max)))
             for v in V₀(rg) for c in E₂(v) if !any([is_augmented(e) for e in c])
         )
     )
@@ -122,7 +127,7 @@ function solve_rsa(
         set_objective_function(
             model,
             objective_function(model) + sum(
-                epa2f[e] * log(ρₙₙ(e; ρₙₙ_max, ϵ) / (1 - ρₙₙ(e; ρₙₙ_max, ϵ)))
+                epa2f[e] * log(ρₙₙ(e; ρₙₙ_max, ρₙₙ_min) / (1 - ρₙₙ(e; ρₙₙ_max, ρₙₙ_min)))
                 for e in E₀(rg)
             )
         )
@@ -156,9 +161,12 @@ function solve_rsa(
 
     # ### For any edge:
     for e in E(rg)
-        # It can only be classified as active if it contains roots
-        @constraint(model, ea2f[e] <= (ep₊2f[e] + ep₋2f[e] + el₊2f[e] + el₋2f[e]))
-        @constraint(model, epa2f[e] <= ep₊2f[e] + ep₋2f[e])
+        # If classified as active, it contains roots
+        @constraint(model, ea2f[e] --> {ep₊2f[e] + ep₋2f[e] + el₊2f[e] + el₋2f[e] >= 1})
+        @constraint(model, epa2f[e] --> {ep₊2f[e] + ep₋2f[e] >= 1})
+        # If not classified as active, it contains no roots
+        @constraint(model, !ea2f[e] --> {ep₊2f[e] + ep₋2f[e] + el₊2f[e] + el₋2f[e] == 0})
+        @constraint(model, !epa2f[e] --> {ep₊2f[e] + ep₋2f[e] == 0})
     end
 
     # ### For special vertices:
@@ -178,13 +186,11 @@ function solve_rsa(
     # A vertex can only split if it's part of the primary root
     for v in inner_vertices(rg) # outer nodes can never split
         e_vₛ = edges(v)[findfirst(e -> id(vₛ) ∈ vertices(e), edges(v))] # edge between v and vₛ
-        @constraint(model, el₊2f[e_vₛ] <= sum(ep₊2f[e] + ep₋2f[e] for e in E(v))) #! only allows one split event in vertex (otherwise multiply right side by constant)
+        @constraint(model, el₊2f[e_vₛ] <= sum(ep₊2f[e] + ep₋2f[e] for e in E(v)))
     end
 
     # Primary root segments cannot form from division
-    for e in E(vₛ)
-        @constraint(model, ep₊2f[e] == 0)
-    end
+    @constraint(model, sum(ep₊2f[e] for e in E(vₛ)) == 0)
 
     # ## Root numbers
 
@@ -218,22 +224,22 @@ end
 
 # # objective function probabilities
 # prevent probabilities from reaching 0 or 1
-bound(p, ϵ) = ϵ / 2 + (1 - ϵ) * p
 bound(p, lb, ub) = lb + (ub - lb) * p
 
 # change in angle probability
-ρₘ(v::RootVertex, c::Vector{<:RootEdge}; ρₘ_min, ρₘ_max, ϵ) = (
+ρₘ(v::RootVertex, c::Vector{<:RootEdge}; ρₘ_min, ρₘ_max) = (
     angle_dissimilarity(c..., id(v)) |>
-    p -> bound(p, ρₘ_min, ρₘ_max) |>
-    p -> bound(p, ϵ)
+    p -> bound(p, ρₘ_min, ρₘ_max)
 )
 
 # gravitropic growth probability
-ρᵧ(rg::RootGraph, e::RootEdge, α_down::Real, correct_order::Bool; ρᵧ_min, ρᵧ_max, ϵ) = (
+ρᵧ(rg::RootGraph, e::RootEdge, α_down::Real, correct_order::Bool; ρᵧ_min, ρᵧ_max) = (
     (1 + cosine_similarity(rg, e, α_down, correct_order)) / 2 |>
-    p -> bound(p, ρᵧ_min, ρᵧ_max) |>
-    p -> bound(p, ϵ)
+    p -> bound(p, ρᵧ_min, ρᵧ_max)
 )
 
 # NN pred primary probability
-ρₙₙ(re::RootEdge; ρₙₙ_max, ϵ) = ρₙₙ_max * pred_primary(re) |> p -> bound(p, ϵ)
+ρₙₙ(re::RootEdge; ρₙₙ_max, ρₙₙ_min) = (
+    pred_primary(re) |>
+    p -> bound(p, ρₙₙ_min, ρₙₙ_max)
+)
