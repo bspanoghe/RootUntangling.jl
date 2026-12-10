@@ -15,7 +15,7 @@ validation_dir = "validation/$(difficulty)"
 calibration_dir = "calibration"
 
 directory = calibration_dir
-roi_nr = 1
+roi_nr = 2
 
 # read data
 
@@ -34,7 +34,7 @@ begin
 end
 
 begin
-    min_vertices = 10
+    min_vertices = 5
     y_min = -1000
     y_max = 4800
 
@@ -79,58 +79,3 @@ rss = greedy_switch(rss_raw, f_obj = weighted_tortuosity);
 
 r1 = rootplot(rss_raw, size = (600, 600), title = "Weighted tortuosity: $(weighted_tortuosity(rss_raw))")
 r2 = rootplot(rss, size = (600, 600), title = "Weighted tortuosity: $(weighted_tortuosity(rss))")
-
-# validation
-
-filename_GT = "data/$(directory)/ROI_$(roi_nr)/GT_new.txt"
-vrss = get_valrootsystems(filename_GT, pg, rg_full);
-rootplot(vrss)
-
-metric = pixels
-rs_mapping, root_mappings = get_optimal_mappings(rss, vrss, metric, optimizer = HiGHS.Optimizer)
-
-🔴(x) = round(Int64, x)
-open("test.txt", "w") do file
-    write(file, "class, roi, nr, type, PR_length, LR_count, LR_lengths, segmentation_error")
-end
-
-figures = Makie.Figure[]
-for (i, rs) in enumerate(rss)
-    vrs = vrss[rs_mapping[i]]
-
-    open("test.txt", "a") do file
-        write(
-            file,
-            "\n$(difficulty), $(roi_nr), $i, GT, $(🔴(curve_length(primary(vrs)))), " *
-                "$(🔴(length(laterals(vrs)))), " *
-                "\"" * "$(sort(🔴.(curve_length.(laterals(vrs))), rev = true))"[2:end-1] * "\"" *
-                ", $(segmentation_errors[i])"
-        )
-    end
-
-    open("test.txt", "a") do file
-        write(
-            file,
-            "\n$(difficulty), $(roi_nr), $i, predicted, $(🔴(curve_length(primary(rs)))), " *
-                "$(🔴(length(laterals(rs)))), " *
-                "\"" * "$(sort(🔴.(curve_length.(laterals(rs))), rev = true))"[2:end-1] * "\"" *
-                ", $(segmentation_errors[i])"
-        )
-    end
-
-    rs_copy, vrs_copy = deepcopy(rs), deepcopy(vrs);
-    add_dummy_roots!(rs_copy, vrs_copy)
-    final_loss = get_loss(rs_copy, vrs_copy, root_mappings[i], metric, verbose = true)
-    laterals(vrs_copy) .= laterals(vrs_copy)[root_mappings[i]];
-
-    f = rootplot(rs_copy, vrs_copy)
-    Axis(f[1, 1]).title = "GT"
-    Axis(f[1, 3]).title = "Predicted"
-    Label(f[0, :], "loss = $(final_loss) $(string(metric))")
-    push!(figures, f)
-    save(homedir() * "/Downloads/validation_$(difficulty)_$(roi_nr)_$i.svg", f)
-end
-
-figures[1]
-
-rootplot(rg, rss, vrss, rs_mapping, root_mappings)
