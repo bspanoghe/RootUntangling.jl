@@ -1,8 +1,34 @@
 # read in data from file
 
 function read_data(
-        file::String, id_colname::Symbol; delim::Char = ',', groupdelim::Char = '"',
-        superdelim::Char = ';', missing_string::String = "missing", parse_strings::Bool = true
+        file::String, id_colname::Symbol; delim::Char = ',', groupdelim::Char = '"', superdelim::Char = ';',
+        missing_string::String = "missing", parse_strings::Bool = true
+    )
+
+    data_dict = _read_data(file; delim, groupdelim, superdelim, missing_string, parse_strings)
+    return Dict(
+        [
+            id => Dict([colname => data_dict[colname][i] for colname in keys(data_dict) if colname != id_colname])
+                for (i, id) in enumerate(data_dict[id_colname])
+        ]
+    )
+end
+
+function read_data(
+        file::String; delim::Char = ',', groupdelim::Char = '"', superdelim::Char = ';',
+        missing_string::String = "missing", parse_strings::Bool = true
+    )
+
+    data_dict = _read_data(file; delim, groupdelim, superdelim, missing_string, parse_strings)
+    return [
+        Dict([colname => data_dict[colname][i] for colname in keys(data_dict)])
+        for i in eachindex(first(values(data_dict)))
+    ] |> data -> sort(data, by = x -> [x[:class], x[:roi], x[:nr]])
+end
+
+function _read_data(
+        file::String; delim::Char = ',', groupdelim::Char = '"', superdelim::Char = ';',
+        missing_string::String = "missing", parse_strings::Bool = true
     )
 
     lines = readlines(file) .|>
@@ -15,18 +41,7 @@ function read_data(
     header = processed_lines[1] .|> Symbol
     data = processed_lines[2:end] |> x -> reduce(hcat, x)
 
-    data_dict = Dict(
-        [header[i] => vectorpromote(data[i, :]) for i in eachindex(header)]
-    )
-
-    idwise_dict = Dict(
-        [
-            id => Dict([colname => data_dict[colname][i] for colname in header if colname != id_colname])
-                for (i, id) in enumerate(data_dict[id_colname])
-        ]
-    )
-
-    return idwise_dict
+    return Dict([header[i] => vectorpromote(data[i, :]) for i in eachindex(header)])
 end
 
 function split_line(line, delim::Char, groupdelim::Char)
