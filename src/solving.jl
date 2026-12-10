@@ -1,7 +1,7 @@
 """
     solve_rsa(
         rg::RootGraph; optimizer, time_limit = missing, hotstart_time = 0,
-        num_roots::Integer = 1, ρₐ = 0.01, ρₕ = 0.95, ρₘ_max = 0.75, ρₙₙ_max = 0.9, ρᵧ_max = 0.5, α_down = -pi/2
+        num_roots = 1, ρₐ = 0.01, ρₕ = 0.95, ρₘ_max = 0.75, ρₙₙ_max = 0.9, ρᵧ_max = 0.5, α_down = -pi/2
     )
 
 Solve which root system architecture is represented by the graph `rg`.
