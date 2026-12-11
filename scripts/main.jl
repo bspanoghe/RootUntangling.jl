@@ -14,8 +14,8 @@ difficulty = "intermediate"
 validation_dir = "validation/$(difficulty)"
 calibration_dir = "calibration"
 
-directory = calibration_dir
-roi_nr = 1
+directory = playground_dir
+roi_nr = 4
 
 # read data
 
@@ -69,8 +69,7 @@ lines(
 model, time = @timed solve_rsa(
     rg; optimizer = HiGHS.Optimizer, time_limit = 2*60,
     num_roots = 1, max_overlapping = 5,
-    # ρₘ_max = 0.5, ρₘ_min = 0, ρᵧ_max = 0.5, ρᵧ_min = 0,
-    # ρₛ = 0.5
+    ρₘ_max = 0.5, ρₘ_min = 0.5, ρᵧ_max = 0.5, ρᵧ_min = 0.5, ρₛ = 0.5
 )
 
 f_g = graphplot(rg, model, augmented_alpha = 0.3, size = (600, 800), vertex_kwargs = Dict(:markersize => 2))
