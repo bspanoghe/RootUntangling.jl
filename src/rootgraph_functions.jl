@@ -17,6 +17,16 @@ neighbors(rg::RootGraph{T, U}, rv::RootVertex{T, U}) where {T, U} = [neighbor(rg
 inner_vertices(rg::RootGraph) = [v for v in V₀(rg) if length([n for n in neighbors(rg, v) if !is_augmented(n)]) > 1]
 outer_vertices(rg::RootGraph) = [v for v in V₀(rg) if length([n for n in neighbors(rg, v) if !is_augmented(n)]) == 1]
 
+# connection vertices
+shared_vertex(c::Vector{<:AbstractEdge}) = vertices(c[1])[findfirst(v -> in(v, vertices(c[2])), vertices(c[1]))]
+vertex_ids(c::Vector{<:AbstractEdge}) = (
+    (
+        vertices(c[1])[findfirst(vertices(c[1]) .!= shared_vertex(c))],
+        shared_vertex(c),
+        vertices(c[2])[findfirst(vertices(c[2]) .!= shared_vertex(c))]
+    )
+)
+
 # direction
 direction(rv::RootVertex{T, U}, re::RootEdge{T}) where {T, U} = src(re) == id(rv) ? 1 : -1
 direction(rv1::RootVertex{T, U}, rv2::RootVertex{T, U}) where {T, U} = id(rv1) < id(rv2) ? 1 : -1
