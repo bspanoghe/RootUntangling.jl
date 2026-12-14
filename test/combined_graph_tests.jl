@@ -7,9 +7,9 @@ vertex_data_dict = Dict(
 );
 
 edge_data_dict = Dict(
-    1 => Dict(:width => 1.5, :pred_primary => 0.0, :xs => [1, 2], :ys => [1, 2]),
-    2 => Dict(:width => 2.0, :pred_primary => 0.0, :xs => [1, 2], :ys => [1, 2]),
-    3 => Dict(:width => 0.5, :pred_primary => 0.0, :xs => [1, 2], :ys => [1, 2]),
+    1 => Dict(:width => 1.5, :pred_primary => 0.0, :xs => [1, 2], :ys => [1, 2], :angle_dict => Dict(:a => pi/4, :b => pi/4 - pi)),
+    2 => Dict(:width => 2.0, :pred_primary => 0.0, :xs => [1, 2], :ys => [1, 2], :angle_dict => Dict(:b => -pi/4, :c => -pi/4 + pi)),
+    3 => Dict(:width => 0.5, :pred_primary => 0.0, :xs => [1, 2], :ys => [1, 2], :angle_dict => Dict()),
 );
 
 pg = get_pregraph(edge_data_dict, vertex_data_dict, cluster_threshold = 0.5);

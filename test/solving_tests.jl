@@ -16,7 +16,20 @@ vertex_data_dict = Dict(
 );
 
 edge_data_dict = Dict(
-    [i => Dict(:width => 1.0, :pred_primary => 0.5, :xs => Int64[], :ys => Int64[]) for i in 1:13]
+    [
+        i => Dict(:width => 1.0, :pred_primary => 0.5, 
+            :xs => collect(range([v[:x] for (k, v) in vertex_data_dict if i in v[:segment_ids]]..., length = 10)), 
+            :ys => collect(range([v[:y] for (k, v) in vertex_data_dict if i in v[:segment_ids]]..., length = 10)),
+            :angle_dict => Dict(
+                k => vertex_data_dict[
+                    findfirst(x -> i in x[:segment_ids] && x != v, vertex_data_dict)
+                    ] |>
+                    v2 -> RootUntangling.angle(v[:x], v[:y], v2[:x], v2[:y])
+                for (k, v) in vertex_data_dict
+                if i in v[:segment_ids]
+            )) 
+        for i in 1:13
+    ]
 );
 
 pg = get_pregraph(edge_data_dict, vertex_data_dict, cluster_threshold = 0.5);
@@ -50,11 +63,11 @@ division_idxs = in.([-3], vertices.(first.(E₂(rg))));
 @test round(sum(value.(model[:cp₋])[division_idxs])) == 0
 
 # roots
-rootsystems = get_rootsystems(rg, model);
+rootsystems = get_rootsystems(rg, pg, model);
 @test length(rootsystems) == 3
 
-rootsystems_new = greedy_switch(rg, rootsystems);
+rootsystems_new = greedy_switch(rootsystems);
 @test length(rootsystems) == length(rootsystems_new)
 @test length(reduce(vcat, laterals.(rootsystems))) == length(reduce(vcat, laterals.(rootsystems_new)))
-@test sum(curve_length.([rg], reduce(vcat, laterals.(rootsystems)))) ==
-    sum(curve_length.([rg], reduce(vcat, laterals.(rootsystems_new))))
+@test sum(curve_length.(reduce(vcat, laterals.(rootsystems)))) ==
+    sum(curve_length.(reduce(vcat, laterals.(rootsystems_new))))
