@@ -14,7 +14,8 @@ mutable struct Segment{T, U}
 end
 
 Segment(id, vertices, xs, ys, width, pred_primary, angles) = Segment(id, id, vertices, xs, ys, width, pred_primary, angles)
-Segment(id, vertices) = Segment(id, vertices, Float64[], Float64[], NaN, NaN, [NaN, NaN])
+Segment(id, vertices, angles) = Segment(id, vertices, Float64[], Float64[], NaN, NaN, angles)
+Segment(id, vertices) = Segment(id, vertices, fill(NaN, length(vertices)))
 id(s::Segment) = s.id
 og_id(s::Segment) = s.og_id
 vertices(s::Segment) = s.vertices

@@ -33,6 +33,9 @@ angle(rg::RootGraph{T, U}, re::RootEdge{T, U}, correct_order::Bool = true) where
 cosine_similarity(rg::RootGraph{T, U}, re::RootEdge{T, U}, α::Real, correct_order::Bool) where {T, U} = (
     cos(angle(rg, re, correct_order) - α)
 )
+cosine_similarity(rg::RootGraph{T, U}, re1::RootEdge{T, U}, re2::RootEdge{T, U}, v::T) where {T, U} = (
+    cos(-((angle(rg, re, (v == src(re))) for re in [re1, re2])...))
+)
 
 local_angle(re::RootEdge{T, U}, correct_order::Bool) where {T, U} = (
     correct_order ? src_angle(re) : dst_angle(re)
