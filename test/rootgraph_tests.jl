@@ -1,6 +1,6 @@
 import RootUntangling: Segment, MetaVertex, PreGraph, V₀, V₊, V,
     RootVertex, RootEdge, neighbor, getrootvertex,
-    cosine_similarity, direction
+    cosine_similarity, local_cosine_similarity, direction
 import RootUntangling.Makie: Figure
 
 # define rootgraph
@@ -8,9 +8,9 @@ pg = PreGraph(
     [-1, 1, 2, 3, 4],
     [
         [Segment(i, [-1, i]) for i in 1:4];
-        Segment(5, [1, 2]);
-        Segment(6, [2, 3]);
-        Segment(7, [2, 4]);
+        Segment(5, [1, 2], [0.0, pi]);
+        Segment(6, [2, 3], [0.0, pi]);
+        Segment(7, [2, 4], [pi/2, -pi/2]);
     ],
     Dict(
         [
@@ -81,12 +81,15 @@ end
 # is angle similarity correct
 res = E(rg)[[5, 5]] # same edge
 @test cosine_similarity(rg, res..., 1) == 1
+@test local_cosine_similarity(res..., 1) == 1
 
 res = E(rg)[[5, 6]] # edges with a straight angle
 @test cosine_similarity(rg, res..., 2) == -1
+@test local_cosine_similarity(res..., 2) == -1
 
 res = E(rg)[[5, 7]] # edges with a 90 degree angle
 @test isapprox(cosine_similarity(rg, res..., 2), 0.0, atol = 1.0e-12)
+@test isapprox(local_cosine_similarity(res..., 2), 0.0, atol = 1.0e-12)
 
 # # connections
 connections = E₂(rg);
