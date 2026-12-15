@@ -40,9 +40,6 @@ function solve_rsa(
     end
     ρₐ, ρₛ, ρₜ, ρₒ, ρₙₙ_max, ρₙₙ_min, ρₘ_max, ρₘ_min, ρᵧ_max, ρᵧ_min = ρs
 
-    # check for NN prediction data #! remove for final version
-    NN_pred = pred_primary(E₀(rg)[1]) |> !ismissing
-
     # name special vertices
     vₐ = V₊(rg)[1]
     vₑ = V₊(rg)[2] # extinction == disappearance
@@ -53,7 +50,7 @@ function solve_rsa(
 
     # define the model variables
     connections = E₂(rg)
-
+    standard_connections = filter(c -> !any(is_augmented.(c)), connections)
     n_e = length(E(rg))
     n_c = length(connections)
 
@@ -65,6 +62,8 @@ function solve_rsa(
     @variable(model, cl[1:n_c, 1:2], Int, lower_bound = 0, upper_bound = max_overlapping) # number of edges in lateral connection
 
     # connect model variables to graph's edges
+    @assert all([issorted(vertices(e)) for e in E(rg)])
+
     ea2f = Dict([
         [vertices(re) => ea[i] for (i, re) in enumerate(E(rg))];
         [reverse(vertices(re)) => ea[i] for (i, re) in enumerate(E(rg))]
@@ -89,6 +88,17 @@ function solve_rsa(
         [vertex_ids(c) => cl[i, 1] for (i, c) in enumerate(connections)];
         [reverse(vertex_ids(c)) => cl[i, 2] for (i, c) in enumerate(connections)]
     ])
+
+    # cache connection neighbors for model performance
+    A_i = Dict([
+        (vᵢ, vⱼ) => filter(vₖ -> (vₖ != vⱼ) && sum(is_augmented.([vᵢ, vⱼ, vₖ])) <= 1, neighbors(rg, vᵢ))
+        for vᵢ in V(rg) for vⱼ in neighbors(rg, vᵢ)
+    ])
+    A_j = Dict([
+        (vᵢ, vⱼ) => filter(vₖ -> (vₖ != vᵢ) && sum(is_augmented.([vᵢ, vⱼ, vₖ])) <= 1, neighbors(rg, vⱼ))
+        for vᵢ in V(rg) for vⱼ in neighbors(rg, vᵢ)
+    ])
+
     # define objective
     @objective(
         model,
@@ -128,17 +138,13 @@ function solve_rsa(
         ) +
         # angle differences
         sum(
-            (cp2f[vertex_ids(c)] + cl2f[vertex_ids(c)]) * logit(ρₘ(c, shared_vertex(c); ρₘ_min, ρₘ_max))
-            for c in E₂(rg) if !any([is_augmented(e) for e in c])
-        ) +
-        sum(
-            (cp2f[reverse(vertex_ids(c))] + cl2f[reverse(vertex_ids(c))]) * logit(ρₘ(c, shared_vertex(c); ρₘ_min, ρₘ_max))
-            for c in E₂(rg) if !any([is_augmented(e) for e in c])
+            (cp2f[vertex_ids(c)] + cl2f[vertex_ids(c)] + cp2f[reverse(vertex_ids(c))] + cl2f[reverse(vertex_ids(c))]) *
+                logit(ρₘ(c, shared_vertex(c); ρₘ_min, ρₘ_max))
+            for c in standard_connections
         )
     )
-
     # NN pred
-    if NN_pred
+    if !ismissing(pred_primary(E₀(rg)[1]))
         set_objective_function(
             model,
             objective_function(model) + sum(
@@ -152,26 +158,38 @@ function solve_rsa(
 
     # ## Flow formalism
 
-    # ### For a standard vertex:
-    for vᵢ in V₀(rg)
+    ### For a vertex:
+    for vᵢ in V(rg)
         # For all of its neighbors:
-        for vⱼ in filter(!is_augmented, neighbors(rg, vᵢ))
-            # each root fragment must both come from somewhere and go somewhere
-            @constraint(model, ep2f[(id(vᵢ), id(vⱼ))] == sum(cp2f[(id(vₖ), id(vᵢ), id(vⱼ))] for vₖ in neighbors(rg, vᵢ) if vₖ != vⱼ))
-            @constraint(model, ep2f[(id(vᵢ), id(vⱼ))] == sum(cp2f[(id(vᵢ), id(vⱼ), id(vₖ))] for vₖ in neighbors(rg, vⱼ) if vₖ != vᵢ))
-            @constraint(model, el2f[(id(vᵢ), id(vⱼ))] == sum(cl2f[(id(vₖ), id(vᵢ), id(vⱼ))] for vₖ in neighbors(rg, vᵢ) if vₖ != vⱼ))
-            @constraint(model, el2f[(id(vᵢ), id(vⱼ))] == sum(cl2f[(id(vᵢ), id(vⱼ), id(vₖ))] for vₖ in neighbors(rg, vⱼ) if vₖ != vᵢ))
+        for vⱼ in neighbors(rg, vᵢ)
+            # each root fragment must come from somewhere
+            if !is_augmented(vᵢ) # (except flows starting from an augmented vertex)
+                @constraint(model, ep2f[(id(vᵢ), id(vⱼ))] == sum(cp2f[(id(vₖ), id(vᵢ), id(vⱼ))] 
+                    for vₖ in A_i[(vᵢ, vⱼ)]))
+                @constraint(model, el2f[(id(vᵢ), id(vⱼ))] == sum(cl2f[(id(vₖ), id(vᵢ), id(vⱼ))]
+                    for vₖ in A_i[(vᵢ, vⱼ)]))
+            end
+
+            # each root fragment must go somewhere
+            if !is_augmented(vⱼ) # (except flows going to an augmented vertex)
+                @constraint(model, ep2f[(id(vᵢ), id(vⱼ))] == sum(cp2f[(id(vᵢ), id(vⱼ), id(vₖ))]
+                    for vₖ in A_j[(vᵢ, vⱼ)]))
+                @constraint(model, el2f[(id(vᵢ), id(vⱼ))] == sum(cl2f[(id(vᵢ), id(vⱼ), id(vₖ))]
+                    for vₖ in A_j[(vᵢ, vⱼ)]))
+            end
         end
     end
 
     # ### For special vertices:
-    # The appearance vertex has no incoming edges (edges are either inactive or follow natural polarity)
+    # The appearance vertex has no incoming edges
     @constraint(model, sum(ep2f[(id(vᵢ), id(vₐ))] for vᵢ in neighbors(rg, vₐ)) == 0)
     @constraint(model, sum(el2f[(id(vᵢ), id(vₐ))] for vᵢ in neighbors(rg, vₐ)) == 0)
-    # The extinction vertex has no outgoing edges (edges are either inactive or opposite natural polarity)
+
+    # The extinction vertex has no outgoing edges
     @constraint(model, sum(ep2f[(id(vₑ), id(vᵢ))] for vᵢ in neighbors(rg, vₑ)) == 0)
     @constraint(model, sum(el2f[(id(vₑ), id(vᵢ))] for vᵢ in neighbors(rg, vₑ)) == 0)
-    # The splitting vertex has no incoming edges (edges are either inactive or follow natural polarity)
+
+    # The splitting vertex has no incoming edges
     @constraint(model, sum(ep2f[(id(vᵢ), id(vₛ))] for vᵢ in neighbors(rg, vₛ)) == 0)
     @constraint(model, sum(el2f[(id(vᵢ), id(vₛ))] for vᵢ in neighbors(rg, vₛ)) == 0)
 
@@ -184,15 +202,13 @@ function solve_rsa(
     end
 
     # ## Activity
-    for vᵢ in V₀(rg), vⱼ in neighbors(rg, vᵢ)
-        # If is classified as active if an only if it contains roots
-        @constraint(model, ea2f[(id(vᵢ), id(vⱼ))] --> {ep2f[(id(vᵢ), id(vⱼ))] + el2f[(id(vᵢ), id(vⱼ))] >= 1})
-        @constraint(model, !ea2f[(id(vᵢ), id(vⱼ))] --> {ep2f[(id(vᵢ), id(vⱼ))] + el2f[(id(vᵢ), id(vⱼ))] == 0})
-        @constraint(model, epa2f[(id(vᵢ), id(vⱼ))] --> {ep2f[(id(vᵢ), id(vⱼ))] >= 1})
-        @constraint(model, !epa2f[(id(vᵢ), id(vⱼ))] --> {ep2f[(id(vᵢ), id(vⱼ))] == 0})
-        # Activity concerns both directions #! (required?)
-        @constraint(model, ea2f[(id(vᵢ), id(vⱼ))] == ea2f[(id(vⱼ), id(vᵢ))])
-        @constraint(model, epa2f[(id(vᵢ), id(vⱼ))] == epa2f[(id(vⱼ), id(vᵢ))])
+    # for each edge
+    for (i, j) in vertices.(E(rg))
+        # It is classified as active if an only if it contains roots
+        @constraint(model, ea2f[(i, j)] --> {ep2f[(i, j)] + el2f[(i, j)] + ep2f[(j, i)] + el2f[(j, i)] >= 1})
+        @constraint(model, !ea2f[(i, j)] --> {ep2f[(i, j)] + el2f[(i, j)] + ep2f[(j, i)] + el2f[(j, i)] == 0})
+        @constraint(model, epa2f[(i, j)] --> {ep2f[(i, j)] + ep2f[(j, i)] >= 1})
+        @constraint(model, !epa2f[(i, j)] --> {ep2f[(i, j)] + ep2f[(j, i)] == 0})
     end
 
     # ## Prerequisite for division
@@ -200,33 +216,21 @@ function solve_rsa(
     @constraint(model, sum(ep2f[(id(vₛ), id(vᵢ))] for vᵢ in neighbors(rg, vₛ)) == 0)
 
     # A vertex can only split if it's connected to the primary root
-    for vⱼ in inner_vertices(rg) # outer nodes can never split
-        @constraint(model, el2f[(id(vₛ), id(vⱼ))] <= sum(ep2f[(id(vᵢ), id(vⱼ))] for vᵢ in neighbors(rg, vⱼ)))
+    for vᵢ in inner_vertices(rg) # outer nodes can never split
+        @constraint(model, el2f[(id(vₛ), id(vᵢ))] <= sum(ep2f[(id(vⱼ), id(vᵢ))] for vⱼ in neighbors(rg, vᵢ)))
     end
-
 
     # # extra solver options
     ismissing(time_limit) || set_time_limit_sec(model, time_limit)
 
     # # solve
     optimize!(model)
-    # @assert is_solved_and_feasible(model)
+    is_solved_and_feasible(model) || @warn("Model is infeasible: results are unreliable")
 
     return model
 end
 
 logit(x) = log(x / (1 - x))
-
-function solve_rsa(rgs::Vector{RootGraph{T, U}}; kwargs...) where {T, U}
-    models = Vector{JuMP.Model}(undef, length(rgs))
-
-    for (i, rg) in enumerate(rgs)
-        @info "Solving graph $i/$(length(rgs))"
-        models[i] = solve_rsa(rg; kwargs...)
-    end
-
-    return models
-end
 
 # # objective function probabilities
 # prevent probabilities from reaching 0 or 1
