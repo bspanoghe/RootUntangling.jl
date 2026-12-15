@@ -6,16 +6,16 @@ Extract the rootsystems from a graph `rg` and its solution contained in `model`.
 function get_rootsystems(rg::RootGraph{T, U}, pg::PreGraph, model::JuMP.Model) where {T, U}
     
     # get primary roots
-    c_counts = Dict(E₂(rg) .=> round.(Int64, value.(model[:cp₊])) + round.(Int64, value.(model[:cp₋])))
-    c₊_counts = Dict(E₂(rg) .=> round.(Int64, value.(model[:cp₊])))
+    c_counts = Dict(E₂(rg) .=> round.(Int64, value.(model[:cp][:, 1])) + round.(Int64, value.(model[:cp][:, 2])))
+    c₊_counts = Dict(E₂(rg) .=> round.(Int64, value.(model[:cp][:, 1])))
 
     primary_fragments = fragment(rg, pg, true, c_counts, c₊_counts)
     stitch_fragments!(primary_fragments)
     primary_roots = get_roots(primary_fragments)
 
     # get lateral roots
-    c_counts = Dict(E₂(rg) .=> round.(Int64, value.(model[:cl₊])) + round.(Int64, value.(model[:cl₋])))
-    c₊_counts = Dict(E₂(rg) .=> round.(Int64, value.(model[:cl₊])))
+    c_counts = Dict(E₂(rg) .=> round.(Int64, value.(model[:cl][:, 1])) + round.(Int64, value.(model[:cl][:, 2])))
+    c₊_counts = Dict(E₂(rg) .=> round.(Int64, value.(model[:cl][:, 1])))
 
     lateral_fragments = fragment(rg, pg, false, c_counts, c₊_counts)
     stitch_fragments!(lateral_fragments)
@@ -44,7 +44,6 @@ function fragment(rg::RootGraph{T, U}, pg::PreGraph, is_primary::Bool, c_counts:
     return fragments
 end
 
-shared_vertex(c::Vector{<:AbstractEdge}) = vertices(c[1])[findfirst(v -> in(v, vertices(c[2])), vertices(c[1]))]
 function add_fragment!(rg::RootGraph, fragments::Vector{<:RootFragment}, segments::Vector{<:Segment},
         is_primary::Bool, c::Vector{<:RootEdge}, v_shared; switch_edges::Bool
     )

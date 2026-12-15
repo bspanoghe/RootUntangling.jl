@@ -14,8 +14,8 @@ difficulty = "intermediate"
 validation_dir = "validation/$(difficulty)"
 calibration_dir = "calibration"
 
-directory = calibration_dir
-roi_nr = 1
+directory = playground_dir
+roi_nr = 14
 
 # read data
 
@@ -34,9 +34,9 @@ begin
 end
 
 begin
-    min_vertices = 10
+    min_vertices = 30
     y_min = -1000
-    y_max = 4800
+    y_max = 5000
 
     rgs = get_subgraphs(rg_full) |>
         rgs -> filter(rg -> length(rg) > min_vertices, rgs) |>
@@ -55,12 +55,12 @@ begin
     f_multi
 end
 
-subidx = 1
+subidx = 3
 rg = rgs[subidx]
 graphplot(rg, augmented_alpha = 0.01)
 
 # NN predictions
-lines(
+ismissing(pred_primary(E₀(rg)[1])) || lines(
     rgs[subidx], E₀(rgs[subidx]),
     color = [fill(HSV(0, 1, pred_primary(re)), 3) for re in E₀(rgs[subidx])] |> x -> reduce(vcat, x)
 )
@@ -68,12 +68,13 @@ lines(
 
 model, time = @timed solve_rsa(
     rg; optimizer = HiGHS.Optimizer, time_limit = 2*60,
-    num_roots = 1, max_overlapping = 5,
-    # ρₘ_max = 0.5, ρₘ_min = 0, ρᵧ_max = 0.5, ρᵧ_min = 0,
-    # ρₛ = 0.5
+    num_roots = 2, max_overlapping = 5,
+    # ρₐ = 0.01, ρₛ = 0.5, ρₜ = 0.9, ρₒ = 0.2, ρₙₙ_max = 0.5, ρₙₙ_min = 0.5,
+    # ρₘ_max = 0.5, ρₘ_min = 0.1, ρᵧ_max = 0.5, ρᵧ_min = 0.1
 )
 
 f_g = graphplot(rg, model, augmented_alpha = 0.3, size = (600, 800), vertex_kwargs = Dict(:markersize => 2))
+
 rss_raw = get_rootsystems(rg, pg, model);
 rss = greedy_switch(rss_raw, f_obj = weighted_tortuosity);
 
