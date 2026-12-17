@@ -10,7 +10,7 @@ ENV["JULIA_DEBUG"] = RootUntangling
 
 # choose boy
 playground_dir = "playground"
-difficulty = "easy"
+difficulty = "intermediate"
 validation_dir = "validation/$(difficulty)"
 calibration_dir = "calibration"
 
@@ -83,21 +83,23 @@ begin
         write(file, "class,roi,nr,type,PR_length,LR_count,LR_lengths")
     end
 
-    for (i, rs) in enumerate(rss)
-        vrs = vrss[rs_mapping[i]]
+    rss_matched, vrss_matched = match_roots(rss, vrss, rs_mapping, root_mappings)
+
+    for (i, rs) in enumerate(rss_matched)
+        vrs = vrss_matched[rs_mapping[i]]
 
         primary_length_gt = curve_length(primary(vrs)) + sum(segmentation_errors[e.og_segment_id] for e in primary(vrs).edges)
         lateral_lengths_gt = [
-            curve_length(r) + sum(segmentation_errors[e.og_segment_id] for e in r.edges)
+            curve_length(r) + (isempty(r.edges) ? 0 : sum(segmentation_errors[e.og_segment_id] for e in r.edges))
             for r in laterals(vrs)
-        ] |> x -> sort(x, rev = true)
+        ]
 
         open(output_path, "a") do file
             write(
                 file,
                 """
                 \n$(difficulty),$(roi_nr),$(i),GT,$(🔴(primary_length_gt)),\
-                $(🔴(length(laterals(vrs)))),\"$(🔴.(lateral_lengths_gt))\"\
+                $(🔴(length(filter(r -> !isempty(edges(r)), laterals(vrs))))),\"$(string(🔴.(lateral_lengths_gt))[2:end-1])\"\
                 """
             )
         end
@@ -107,7 +109,7 @@ begin
                 file,
                 """
                 \n$(difficulty),$(roi_nr),$(i),predicted,$(🔴(curve_length(primary(rs)))),\
-                $(🔴(length(laterals(rs)))),\"$(sort(🔴.(curve_length.(laterals(rs))), rev = true))\"\
+                $(🔴(length(filter(r -> !isempty(edges(r)), laterals(rs))))),\"$(string(🔴.(curve_length.(laterals(rs))))[2:end-1])\"\
                 """
             )
         end
@@ -118,11 +120,14 @@ data = read_data("test.txt")
 
 function plot_comparison(data::Vector{<:Dict}, varname::Symbol;
         title::String = "", var_transform::Function = identity, size::Tuple = (600, 600),
-        markersize::Real = 10, titlesize::Real = 20, palette = [:red, :teal]
+        markersize::Real = 10, titlesize::Real = 20, palette = [:red, :teal], f_x = 0.8
     )
+
+    maybe_reduce(x) = x isa Vector{<:Vector} ? reduce(vcat, x) : x
     
     bounds = getindex.(data, varname) |> 
         var_transform |>
+        maybe_reduce |>
         x -> round.(
             [minimum(x), maximum(x)], [RoundDown, RoundUp],
             digits = -ceil(Int64, log10(maximum(x))) + 1
@@ -133,10 +138,19 @@ function plot_comparison(data::Vector{<:Dict}, varname::Symbol;
         limits = (bounds..., bounds...))
     lines!(ax, bounds, x -> x, color = :grey, linestyle = :dash)
     for (i, class) in enumerate(sort(unique(getindex.(data, :class))))
-        scatter!(ax, 
-            var_transform(getindex.(filter(x -> x[:class] == class && x[:type] == "GT", data), varname)),
-            var_transform(getindex.(filter(x -> x[:class] == class && x[:type] == "predicted", data), varname));
-            color = palette[i], label = class, markersize
+        y_gt = maybe_reduce(var_transform(getindex.(filter(x -> x[:class] == class && x[:type] == "GT", data), varname)))
+        y_pred = maybe_reduce(var_transform(getindex.(filter(x -> x[:class] == class && x[:type] == "predicted", data), varname)))
+        X = [ones(length(y_gt));; y_gt]
+        Y = y_pred
+        β = inv(transpose(X) * X) * transpose(X) * Y
+        R² = 1 - sum((y_pred - X * β).^2) / sum((y_pred .- mean(y_pred)).^2)
+
+        scatter!(ax, y_gt, y_pred; color = palette[i], label = class, markersize)
+        ablines!(ax, β[1], β[2]; color = palette[i], alpha = 0.5, linewidth = 2)
+        annotation!(
+            ax, bounds[1] + f_x * (bounds[2] - bounds[1]),
+            β[1] + (bounds[1] + f_x * (bounds[2] - bounds[1])) * β[2];
+            text = "R² = $(round(R², digits = 3))", color = palette[i], shrink = (0, 0)
         )
     end
 
@@ -148,3 +162,4 @@ end
 
 plot_comparison(data, :PR_length, title = "Primary root lengths")
 plot_comparison(data, :LR_count, title = "Lateral root count")
+plot_comparison(data, :LR_lengths, title = "Lateral root lengths")
