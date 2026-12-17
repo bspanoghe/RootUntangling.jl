@@ -7,7 +7,7 @@ export get_rootsystems, get_root_clusters, primary, laterals, examine, curve_len
 export greedy_switch, tortuosity, weighted_tortuosity # postprocess roots
 export graphplot, rootplot, annotation_plot # plotting
 export get_valrootsystems, read_annotation_dict, get_segmentation_errors, write_annotation # writing and reading data
-export get_optimal_mappings, standard_segments, pixels, add_dummy_roots!, get_loss, plot_mistakes # comparison with validation data
+export get_optimal_mappings, standard_segments, pixels, add_dummy_roots!, get_loss, plot_mistakes, match_roots # comparison with validation data
 
 # debugging exports
 export read_data, get_edge_info, get_vertex_info # data reading

@@ -79,12 +79,29 @@ function add_dummy_roots!(ars1::Vector{<:AbstractRoot}, ars2::Vector{<:AbstractR
 end
 add_dummy_roots!(roots::Vector{<:AbstractRoot}, n_diff::Integer) = append!(roots, fill(get_empty_root(roots), n_diff))
 
-get_empty_rootsystem(::Vector{RootSystem{T, U}}) where {T, U} = (
-    RootSystem(
-        SimpleRoot(true, RootFragment(false, RootArc{T, U}[])),
-        Union{SimpleRoot{T, U}, CompositeRoot{T, U}}[], 
-    )
-)
+# mutate root systems to follow optimal matching
+function match_roots(rss::Vector{<:RootSystem}, vrss::Vector{<:ValRootSystem}, rs_mapping, root_mappings)
+    rss, vrss = (deepcopy(rss), deepcopy(vrss))
+    # switch laterals of validation systems to be optimally mapped
+    for (i, j) in enumerate(rs_mapping)
+        if checkbounds(Bool, vrss, j)
+            rs, vrs, root_mapping = rss[i], vrss[j], root_mappings[i]
+            # add dummy roots in case root numbers differ between rs and vrs
+            add_dummy_roots!(rs, vrs)
+            # map roots from "no mapping" to the idx of a dummy root
+            dummy_idxs = filter(x -> !(x ∈ root_mapping), eachindex(laterals(vrs)))
+            dummified_root_mapping = [
+                !checkbounds(Bool, root_mapping, k) || root_mapping[k] == 0 ?
+                    popfirst!(dummy_idxs) : root_mapping[k]
+                for k in eachindex(laterals(vrs))
+            ]
+            # swap laterals
+            laterals(vrs) .= laterals(vrs)[dummified_root_mapping];
+        end
+    end
+
+    return rss, vrss
+end
 
 standard_segments(ar::AbstractRoot) = filter(!is_augmented, og_segment_id.(edges(ar)))
 pixels(ar::AbstractRoot) = [(x, y) for (x, y) in zip(xs(ar), ys(ar))]

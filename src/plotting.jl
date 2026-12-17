@@ -192,25 +192,7 @@ function rootplot(rg::RootGraph, rss::Vector{<:RootSystem}, vrss::Vector{<:ValRo
     total_loss = get_loss(rss, vrss, rs_mapping, root_mappings, metric)
     max_loss = sum([sum(length.(metric.(roots(vrs)))) for vrs in vrss])
 
-    # # mutate root systems to follow optimal matching on plot
-    rss, vrss = (deepcopy(rss), deepcopy(vrss))
-    # switch laterals of validation systems to be optimally mapped
-    for (i, j) in enumerate(rs_mapping)
-        if checkbounds(Bool, vrss, j)
-            rs, vrs, root_mapping = rss[i], vrss[j], root_mappings[i]
-            # add dummy roots in case root numbers differ between rs and vrs
-            add_dummy_roots!(rs, vrs)
-            # map roots from "no mapping" to the idx of a dummy root
-            dummy_idxs = filter(x -> !(x ∈ root_mapping), eachindex(laterals(vrs)))
-            dummified_root_mapping = [
-                !checkbounds(Bool, root_mapping, k) || root_mapping[k] == 0 ?
-                    popfirst!(dummy_idxs) : root_mapping[k]
-                for k in eachindex(laterals(vrs))
-            ]
-            # swap laterals
-            laterals(vrs) .= laterals(vrs)[dummified_root_mapping];
-        end
-    end
+    rss, vrss = match_roots(rss, vrss, rs_mapping, root_mappings)
 
     # # search for segments that are mapped incorrectly (note laterals have been swapped so optimal mapping is i -> i)
     incorrect_segments_ids = [
