@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.0.1
+# v1.1.1
 
 using Markdown
 using InteractiveUtils
@@ -227,7 +227,7 @@ if from_scratch
 	if go > 0
 		cluster_root_counts = [cluster_root_counts_input...]
 		root_clusters = RootUntangling.get_root_clusters(
-			rgs, pg, cluster_root_counts; optimizer_with_attributes(HiGHS.Optimizer, "output_flag" => false), time_limit = 60
+			rgs, pg, cluster_root_counts; optimizer = optimizer_with_attributes(HiGHS.Optimizer, "output_flag" => false), time_limit = 60
 		)
 		annotation_dict = RootUntangling.get_annotation_dict(rgs, root_clusters)
 		error_dict = Dict()
