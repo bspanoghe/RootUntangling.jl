@@ -8,3 +8,6 @@ Optim = "429524aa-4258-5aef-a3af-852621145aeb"
 PlutoPlotly = "8e989ff0-3d88-8e9f-f020-2b208a939ff0"
 RootUntangling = "48dc159f-3bce-43a5-8730-f61cab6c6d17"
 WGLMakie = "276b4fcb-3e11-5398-bf8b-a0c2d153d008"
+
+[sources]
+RootUntangling = {path = ".."}
